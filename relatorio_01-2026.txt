@@ -1,8 +1,16 @@
 RELATÓRIO DE CUSTOS DA COZINHA ACSF - 01-2026
 ====================================
-Despesas:
-- 20/01/2026 | DIEGO: R$ 900,00
+Almoços por dia:
+- 04/01/2026: 10 pessoas
+- 18/01/2026: 15 pessoas
+- 20/01/2026: 15 pessoas
+- 25/01/2026: 13 pessoas
 
-Total geral: R$ 900,00
-Pessoas que almoçaram: 10
-Valor por pessoa: R$ 90,00
+Despesas:
+- 20/01/2026 | CANTU: R$ 300,00
+- 25/01/2026 | MARLUCE: R$ 150,00
+
+Total geral: R$ 450,00
+Dias com almoço registrado: 4
+Total de almoços (soma diária de pessoas): 53
+Custo por pessoa/almoço: R$ 8,49

@@ -1,15 +1,18 @@
 # Relatório de Custos da Cozinha ACSF
 
-Script em Python para registrar despesas mensais de almoço, calcular o total geral e o valor rateado por pessoa, e gerar automaticamente relatórios nos formatos **TXT** e **PDF** (com formatação em reais `R$`).
+Script em Python para registrar despesas e quantidade de pessoas por dia, armazenar os lançamentos em um banco SQLite e gerar relatórios mensais em **TXT** e **PDF**.
 
 ## Funcionalidades
 
-- **Entrada interativa no terminal** com validação de mês (`MM-AAAA`), valor monetário (aceitando vírgula ou ponto, como `40,20` ou `40.20`) e data (`DD/MM/AAAA`).
+- **Interface gráfica Tkinter** para escolher o mês, registrar despesas e pessoas por dia, consultar o histórico e gerar relatórios.
+- **Armazenamento persistente** no arquivo `custos_almoco.db`, criado ao lado do script. Os dados continuam disponíveis após fechar o programa.
+- **Lançamento por dia**: cada data pode ter várias despesas e uma quantidade de pessoas que almoçaram naquele dia.
+- **Atualização segura do dia**: ao lançar uma data existente, novas despesas são acrescentadas e a quantidade de pessoas daquele dia é atualizada, não somada novamente.
 - **Cálculo financeiro preciso** utilizando `Decimal` e arredondamento `ROUND_HALF_UP` para duas casas decimais.
-- **Rateio por pessoa** dividindo o total das despesas pela quantidade informada de pessoas que almoçaram.
+- **Rateio mensal por pessoa-almoço** dividindo o total de despesas pela soma das pessoas registradas em cada dia.
 - **Exportação dupla**:
-  - Gera `relatorio_MM-AAAA.txt` com o resumo em texto simples.
-  - Gera `relatorio_MM-AAAA.pdf` em formato A4 usando `reportlab`, com tabela estilizada, repetição de cabeçalho entre páginas e resumo final.
+   - Gera `relatorio_MM-AAAA.txt` com presenças diárias, despesas e totais.
+   - Gera `relatorio_MM-AAAA.pdf` em formato A4, com a logo ACSF, tabelas de presenças e despesas e resumo final.
 
 ## Pré-requisitos
 
@@ -25,38 +28,44 @@ Script em Python para registrar despesas mensais de almoço, calcular o total ge
    cd <nome-da-pasta>
    ```
 
-2. Instale a dependência necessária:
+2. Instale as dependências do projeto:
 
    ```bash
-   pip install reportlab
+   python -m pip install -r requirements.txt
    ```
 
 ## Como usar
 
-Execute o script no terminal (assumindo que o arquivo se chame `relatorio_cozinha.py`):
+No Windows, clique duas vezes em `iniciar_custos.pyw` para abrir a interface sem uma janela de terminal. Também é possível iniciar pelo terminal:
 
 ```bash
-python relatorio_cozinha.py
+python custos_mensais.py
 ```
 
-Durante a execução, o programa solicitará:
+Na janela do programa:
 
-1. **Mês do relatório (`MM-AAAA`)**: pressione `Enter` para usar o mês atual sugerido.
-2. **Despesas**: informe **Descrição**, **Valor** e **Data** de cada item. Deixe a **descrição em branco** e pressione `Enter` para encerrar o cadastro de despesas.
-3. **Quantidade de pessoas**: informe um número inteiro maior que zero.
+1. Informe o mês (`MM-AAAA`) e clique em **Abrir mês**.
+2. No lançamento diário, informe a data e quantas pessoas almoçaram. Se não houver despesas naquele dia, clique em **Registrar somente pessoas**. Se houver despesas, adicione-as à lista e clique em **Salvar dia no banco**.
+3. Use o histórico para consultar os dias e despesas registrados naquele mês.
+4. Clique em **Gerar relatórios TXT e PDF** para criar os relatórios acumulados.
 
-Ao final, o relatório será exibido no terminal e os arquivos `relatorio_MM-AAAA.txt` e `relatorio_MM-AAAA.pdf` serão salvos na mesma pasta do script.
+As datas dos lançamentos precisam pertencer ao mês selecionado. Para continuar em outro momento, execute o script novamente e abra o mesmo mês; os dados ficam no banco `custos_almoco.db` na pasta do programa.
 
 ## Estrutura do código
 
-- `ler_mes()`, `ler_valor()`, `ler_data()`: funções de leitura e validação das entradas do usuário.
+- `custos_mensais.py`: ponto de entrada pequeno que chama a interface gráfica.
+- `interface_custos.py`: janela Tkinter, formulários, histórico e ações da aplicação.
+- `custos_dados.py`: validações, banco SQLite, cálculos e geração dos relatórios TXT/PDF.
+- `iniciar_custos.pyw`: inicializador do Windows sem janela de terminal.
+- `ACSF Logo.png`: logo completa exibida no cabeçalho da janela.
+- `acsf_icon.png`: recorte quadrado da marca usado como ícone da janela.
+- `validar_mes()`, `converter_data()`, `converter_valor()`: validam as entradas da interface gráfica.
 - `formatar_reais()`: formata valores `Decimal` no padrão brasileiro (`R$ 1.234,56`).
-- `calcular_totais()`: soma as despesas e calcula o valor por pessoa.
-- `gerar_relatorio()`: monta o texto do relatório para exibição e salvamento em `.txt`.
-- `gerar_pdf()`: constrói o documento A4 em `.pdf` com tabelas e estilos do `reportlab`.
-- `main()`: coordena o fluxo completo de execução.
+- `inicializar_banco()`, `salvar_dia()`, `carregar_dados_mes()`: funções de persistência no módulo de dados.
+- `calcular_totais()`, `gerar_relatorio()`, `gerar_pdf()`: cálculos e relatórios mensais.
+- `AplicacaoCustos`: coordena a interface, usando as funções do módulo de dados.
 
 ## Observações
 
-- Se nenhuma despesa for cadastrada antes de deixar a descrição em branco, o total será `R$ 0,00` (desde que a quantidade de pessoas seja maior que zero).
+- O rateio mensal considera cada presença diária como um almoço. Por exemplo, uma pessoa registrada em cinco dias conta como cinco pessoa-almoços.
 - Arquivos gerados como `relatorio_*.txt` e `relatorio_*.pdf` podem ser adicionados ao `.gitignore` caso você não queira versionar os relatórios mensais no GitHub.
