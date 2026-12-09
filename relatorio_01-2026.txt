@@ -1,16 +1,20 @@
 RELATÓRIO DE CUSTOS DA COZINHA ACSF - 01-2026
 ====================================
 Almoços por dia:
-- 04/01/2026: 10 pessoas
-- 18/01/2026: 15 pessoas
-- 20/01/2026: 15 pessoas
-- 25/01/2026: 13 pessoas
+Data        Pessoas
+04/01/2026       10
+07/01/2026       12
+18/01/2026       15
+20/01/2026       15
+25/01/2026       13
 
 Despesas:
-- 20/01/2026 | CANTU: R$ 300,00
-- 25/01/2026 | MARLUCE: R$ 150,00
+Data        Descrição            Valor
+07/01/2026  DIRETO DO CAMPO  R$ 350,00
+20/01/2026  CANTU            R$ 300,00
+25/01/2026  MARLUCE          R$ 150,00
 
-Total geral: R$ 450,00
-Dias com almoço registrado: 4
-Total de almoços (soma diária de pessoas): 53
-Custo por pessoa/almoço: R$ 8,49
+Total geral:                                R$ 800,00
+Dias com almoço registrado:                         5
+Total de almoços (soma diária de pessoas):         65
+Custo por pessoa/almoço:                     R$ 12,31

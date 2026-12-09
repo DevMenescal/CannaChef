@@ -5,7 +5,7 @@ import sqlite3
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_LEFT
+from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
@@ -138,26 +138,43 @@ def gerar_relatorio(
 ) -> str:
     total_pessoas_dia = sum(pessoas for _, pessoas in dias)
     total, por_pessoa = calcular_totais(despesas, total_pessoas_dia)
+    largura_pessoas = max([7, *(len(str(pessoas)) for _, pessoas in dias)])
+    largura_descricao = max([9, *(len(descricao) for descricao, _, _ in despesas)])
+    valores_despesas = [formatar_reais(valor) for _, _, valor in despesas]
+    largura_valor = max([5, *(len(valor) for valor in valores_despesas)])
     linhas = [
         f"RELATÓRIO DE CUSTOS DA COZINHA ACSF - {mes}",
         "=" * 36,
         "Almoços por dia:",
+        f"{'Data':<10}  {'Pessoas':>{largura_pessoas}}",
     ]
-    linhas.extend(f"- {data_dia:%d/%m/%Y}: {pessoas} pessoas" for data_dia, pessoas in dias)
-    linhas.extend(["", "Despesas:"])
     linhas.extend(
-        f"- {data_despesa:%d/%m/%Y} | {descricao}: {formatar_reais(valor)}"
-        for descricao, data_despesa, valor in despesas
+        f"{data_dia:%d/%m/%Y}  {pessoas:>{largura_pessoas}}"
+        for data_dia, pessoas in dias
     )
     linhas.extend(
         [
             "",
-            f"Total geral: {formatar_reais(total)}",
-            f"Dias com almoço registrado: {len(dias)}",
-            f"Total de almoços (soma diária de pessoas): {total_pessoas_dia}",
-            f"Custo por pessoa/almoço: {formatar_reais(por_pessoa) if por_pessoa is not None else 'Não disponível'}",
+            "Despesas:",
+            f"{'Data':<10}  {'Descrição':<{largura_descricao}}  {'Valor':>{largura_valor}}",
         ]
     )
+    linhas.extend(
+        f"{data_despesa:%d/%m/%Y}  {descricao:<{largura_descricao}}  {valor_formatado:>{largura_valor}}"
+        for (descricao, data_despesa, _), valor_formatado in zip(despesas, valores_despesas)
+    )
+    resumo = [
+        ("Total geral:", formatar_reais(total)),
+        ("Dias com almoço registrado:", str(len(dias))),
+        ("Total de almoços (soma diária de pessoas):", str(total_pessoas_dia)),
+        (
+            "Custo por pessoa/almoço:",
+            formatar_reais(por_pessoa) if por_pessoa is not None else "Não disponível",
+        ),
+    ]
+    largura_resumo = max(len(rotulo) for rotulo, _ in resumo)
+    largura_valor_resumo = max(len(valor) for _, valor in resumo)
+    linhas.extend(["", *(f"{rotulo:<{largura_resumo}}  {valor:>{largura_valor_resumo}}" for rotulo, valor in resumo)])
     return "\n".join(linhas)
 
 
@@ -184,14 +201,29 @@ def gerar_pdf(
         fontName="Helvetica-Bold",
         textColor=colors.white,
     )
+    estilo_cabecalho_direita = ParagraphStyle(
+        "CabecalhoTabelaDireita",
+        parent=estilo_cabecalho,
+        alignment=TA_RIGHT,
+    )
+    estilo_valor_direita = ParagraphStyle(
+        "ValorTabelaDireita",
+        parent=estilo_texto,
+        alignment=TA_RIGHT,
+    )
     total_pessoas_dia = sum(pessoas for _, pessoas in dias)
     total, por_pessoa = calcular_totais(despesas, total_pessoas_dia)
 
-    dados_dias = [[Paragraph("Data", estilo_cabecalho), Paragraph("Pessoas", estilo_cabecalho)]]
+    dados_dias = [
+        [
+            Paragraph("Data", estilo_cabecalho),
+            Paragraph("Pessoas", estilo_cabecalho_direita),
+        ]
+    ]
     dados_dias.extend(
         [
             Paragraph(data_dia.strftime("%d/%m/%Y"), estilo_texto),
-            Paragraph(str(pessoas), estilo_texto),
+            Paragraph(str(pessoas), estilo_valor_direita),
         ]
         for data_dia, pessoas in dias
     )
@@ -214,13 +246,13 @@ def gerar_pdf(
     dados_despesas = [[
         Paragraph("Data", estilo_cabecalho),
         Paragraph("Despesa", estilo_cabecalho),
-        Paragraph("Valor", estilo_cabecalho),
+        Paragraph("Valor", estilo_cabecalho_direita),
     ]]
     dados_despesas.extend(
         [
             Paragraph(data_despesa.strftime("%d/%m/%Y"), estilo_texto),
             Paragraph(escape(descricao), estilo_texto),
-            Paragraph(formatar_reais(valor), estilo_texto),
+            Paragraph(formatar_reais(valor), estilo_valor_direita),
         ]
         for descricao, data_despesa, valor in despesas
     )
