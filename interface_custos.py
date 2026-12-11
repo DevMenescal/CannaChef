@@ -11,8 +11,12 @@ from custos_dados import (
     BANCO_DADOS,
     calcular_totais,
     carregar_dados_mes,
+    carregar_dados_mes_com_ids,
     converter_data,
+    converter_quantidade,
     converter_valor,
+    excluir_despesas,
+    excluir_pessoas_dia,
     formatar_reais,
     gerar_pdf,
     gerar_relatorio,
@@ -44,6 +48,7 @@ class AplicacaoCustos:
         self.conexao = sqlite3.connect(BANCO_DADOS)
         inicializar_banco(self.conexao)
         self.despesas_pendentes: list[tuple[str, Decimal]] = []
+        self.despesa_pendente_selecionada: str | None = None
 
         self._configurar_estilos()
         self.logo_original = tk.PhotoImage(file=str(LOGO_CAMINHO))
@@ -171,6 +176,9 @@ class AplicacaoCustos:
         self.area_pendentes = area_pendentes
         area_pendentes.grid(row=2, column=0, columnspan=5, sticky="ew", pady=(2, 4))
         area_pendentes.grid_remove()
+        self.tabela_pendentes.bind(
+            "<<TreeviewSelect>>", self._registrar_despesa_pendente_selecionada
+        )
         botoes_formulario = ttk.Frame(formulario)
         botoes_formulario.grid(row=3, column=0, columnspan=5, sticky="ew", pady=(4, 0))
         ttk.Button(
@@ -204,6 +212,11 @@ class AplicacaoCustos:
             alinhamentos=("w", "e", "e"),
         )
         area_dias.pack(fill="both", expand=True)
+        ttk.Button(
+            dias_frame,
+            text="Excluir pessoas selecionadas",
+            command=self.excluir_pessoas_selecionadas,
+        ).pack(anchor="e", pady=(6, 0))
         area_despesas, self.tabela_despesas = self._criar_tabela(
             despesas_frame,
             ("data", "descricao", "valor"),
@@ -212,6 +225,11 @@ class AplicacaoCustos:
             alinhamentos=("w", "w", "e"),
         )
         area_despesas.pack(fill="both", expand=True)
+        ttk.Button(
+            despesas_frame,
+            text="Excluir despesas selecionadas",
+            command=self.excluir_despesas_selecionadas,
+        ).pack(anchor="e", pady=(6, 0))
 
         rodape = ttk.Frame(conteudo)
         rodape.grid(row=5, column=0, sticky="ew")
@@ -235,7 +253,13 @@ class AplicacaoCustos:
         alinhamentos: tuple[Literal["w", "e"], ...] | None = None,
     ) -> tuple[ttk.Frame, ttk.Treeview]:
         area = ttk.Frame(pai)
-        tabela = ttk.Treeview(area, columns=colunas, show="headings", height=height)
+        tabela = ttk.Treeview(
+            area,
+            columns=colunas,
+            show="headings",
+            height=height,
+            selectmode="extended",
+        )
         for indice, (coluna, titulo, largura) in enumerate(zip(colunas, titulos, larguras)):
             alinhamento: Literal["w", "e"] = alinhamentos[indice] if alinhamentos else "w"
             tabela.heading(coluna, text=titulo, anchor=alinhamento)
@@ -287,6 +311,7 @@ class AplicacaoCustos:
     # Atualiza as linhas da lista temporária de despesas do dia.
     def atualizar_tabela_pendentes(self) -> None:
         self.tabela_pendentes.delete(*self.tabela_pendentes.get_children())
+        self.despesa_pendente_selecionada = None
         if self.despesas_pendentes:
             self.area_pendentes.grid()
         else:
@@ -296,22 +321,35 @@ class AplicacaoCustos:
                 "", "end", iid=str(indice), values=(descricao, formatar_reais(valor))
             )
 
+    # Guarda a seleção antes que o clique no botão mova o foco para fora da tabela.
+    def _registrar_despesa_pendente_selecionada(self, _evento: tk.Event) -> None:
+        selecao = self.tabela_pendentes.selection()
+        self.despesa_pendente_selecionada = selecao[0] if selecao else None
+
     # Remove da lista temporária as despesas selecionadas pelo usuário.
     def remover_despesa_pendente(self) -> None:
-        indices = sorted(
-            (int(item) for item in self.tabela_pendentes.selection()), reverse=True
-        )
+        selecionadas = self.tabela_pendentes.selection()
+        if not selecionadas and self.despesa_pendente_selecionada is not None:
+            selecionadas = (self.despesa_pendente_selecionada,)
+        indices = sorted((int(item) for item in selecionadas), reverse=True)
         for indice in indices:
-            del self.despesas_pendentes[indice]
+            if 0 <= indice < len(self.despesas_pendentes):
+                del self.despesas_pendentes[indice]
         self.atualizar_tabela_pendentes()
 
     # Valida e salva presenças e despesas do dia selecionado no SQLite.
     def salvar_lancamento(self) -> None:
         try:
             data_lancamento = converter_data(self.data_var.get(), self.mes)
-            pessoas = int(self.quantidade_var.get().strip())
-            if pessoas <= 0:
-                raise ValueError("A quantidade de pessoas precisa ser maior que zero.")
+            pessoas = (
+                converter_quantidade(self.quantidade_var.get())
+                if self.quantidade_var.get().strip()
+                else None
+            )
+            if pessoas is None and not self.despesas_pendentes:
+                raise ValueError(
+                    "Informe a quantidade de pessoas ou adicione uma despesa."
+                )
         except ValueError as erro:
             messagebox.showerror("Dados inválidos", str(erro), parent=self.janela)
             return
@@ -341,7 +379,11 @@ class AplicacaoCustos:
 
     # Atualiza as tabelas e os indicadores com os dados persistidos do mês.
     def atualizar_historico(self) -> None:
-        dias, despesas = carregar_dados_mes(self.conexao, self.mes)
+        dias, despesas_com_ids = carregar_dados_mes_com_ids(self.conexao, self.mes)
+        despesas = [
+            (descricao, data_despesa, valor)
+            for _, descricao, data_despesa, valor in despesas_com_ids
+        ]
         totais_por_dia: dict[date, Decimal] = defaultdict(lambda: Decimal("0.00"))
         for _, data_despesa, valor in despesas:
             totais_por_dia[data_despesa] += valor
@@ -359,10 +401,11 @@ class AplicacaoCustos:
             )
 
         self.tabela_despesas.delete(*self.tabela_despesas.get_children())
-        for descricao, data_despesa, valor in despesas:
+        for identificador, descricao, data_despesa, valor in despesas_com_ids:
             self.tabela_despesas.insert(
                 "",
                 "end",
+                iid=str(identificador),
                 values=(data_despesa.strftime("%d/%m/%Y"), descricao, formatar_reais(valor)),
             )
 
@@ -372,6 +415,64 @@ class AplicacaoCustos:
         self.dias_var.set(str(len(dias)))
         self.pessoas_var.set(str(total_pessoas))
         self.media_var.set(formatar_reais(media) if media is not None else "Não disponível")
+
+    # Remove somente a quantidade de pessoas do dia selecionado.
+    def excluir_pessoas_selecionadas(self) -> None:
+        selecionadas = self.tabela_dias.selection()
+        if not selecionadas:
+            messagebox.showwarning(
+                "Seleção necessária",
+                "Selecione um dia para excluir apenas as pessoas.",
+                parent=self.janela,
+            )
+            return
+        datas_selecionadas = [
+            datetime.strptime(
+                self.tabela_dias.item(identificador, "values")[0], "%d/%m/%Y"
+            ).date()
+            for identificador in selecionadas
+        ]
+        if not messagebox.askyesno(
+            "Excluir pessoas",
+            f"Excluir apenas as pessoas de {len(datas_selecionadas)} dia(s) selecionado(s)?",
+            parent=self.janela,
+        ):
+            return
+        try:
+            for data_selecionada in datas_selecionadas:
+                excluir_pessoas_dia(self.conexao, data_selecionada)
+        except sqlite3.Error as erro:
+            messagebox.showerror("Erro ao excluir", str(erro), parent=self.janela)
+            return
+        self.atualizar_historico()
+        self.status_var.set("Pessoas selecionadas excluídas; despesas preservadas.")
+
+    # Remove apenas as despesas selecionadas, mantendo os registros de pessoas.
+    def excluir_despesas_selecionadas(self) -> None:
+        selecionadas = self.tabela_despesas.selection()
+        if not selecionadas:
+            messagebox.showwarning(
+                "Seleção necessária",
+                "Selecione uma ou mais despesas para excluir.",
+                parent=self.janela,
+            )
+            return
+        if not messagebox.askyesno(
+            "Excluir despesas",
+            f"Excluir {len(selecionadas)} despesa(s) selecionada(s)?",
+            parent=self.janela,
+        ):
+            return
+        try:
+            excluir_despesas(
+                self.conexao,
+                [int(identificador) for identificador in selecionadas],
+            )
+        except sqlite3.Error as erro:
+            messagebox.showerror("Erro ao excluir", str(erro), parent=self.janela)
+            return
+        self.atualizar_historico()
+        self.status_var.set("Despesas selecionadas excluídas; pessoas preservadas.")
 
     # Gera os arquivos TXT e PDF do mês selecionado e informa onde foram salvos.
     def gerar_relatorios(self) -> None:

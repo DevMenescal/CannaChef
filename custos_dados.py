@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 import sqlite3
 from xml.sax.saxutils import escape
@@ -36,6 +36,20 @@ def converter_valor(texto: str) -> Decimal:
     return valor.quantize(CENTAVO, rounding=ROUND_HALF_UP)
 
 
+def converter_quantidade(texto: str) -> int:
+    texto_normalizado = texto.strip().replace(",", ".")
+    try:
+        quantidade = Decimal(texto_normalizado)
+    except InvalidOperation as erro:
+        raise ValueError("Informe uma quantidade inteira de pessoas.") from erro
+    if not quantidade.is_finite() or quantidade != quantidade.to_integral_value():
+        raise ValueError("Informe uma quantidade inteira de pessoas.")
+    quantidade_inteira = int(quantidade)
+    if quantidade_inteira <= 0:
+        raise ValueError("A quantidade de pessoas precisa ser maior que zero.")
+    return quantidade_inteira
+
+
 # Converte e valida uma data, garantindo que pertença ao mês selecionado.
 def converter_data(texto: str, mes: str) -> date:
     data_lancamento = datetime.strptime(texto.strip(), "%d/%m/%Y").date()
@@ -66,11 +80,31 @@ def calcular_totais(
 # Cria as tabelas necessárias para guardar presenças diárias e despesas no SQLite.
 def inicializar_banco(conexao: sqlite3.Connection) -> None:
     conexao.execute("PRAGMA foreign_keys = ON")
+    definicao_dias = conexao.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'dias'"
+    ).fetchone()
+    if definicao_dias and "pessoas INTEGER NOT NULL" in definicao_dias[0]:
+        conexao.execute("PRAGMA foreign_keys = OFF")
+        with conexao:
+            conexao.execute(
+                """
+                CREATE TABLE dias_nova (
+                    data TEXT PRIMARY KEY,
+                    pessoas INTEGER CHECK (pessoas IS NULL OR pessoas > 0)
+                )
+                """
+            )
+            conexao.execute(
+                "INSERT INTO dias_nova (data, pessoas) SELECT data, pessoas FROM dias"
+            )
+            conexao.execute("DROP TABLE dias")
+            conexao.execute("ALTER TABLE dias_nova RENAME TO dias")
+        conexao.execute("PRAGMA foreign_keys = ON")
     conexao.executescript(
         """
         CREATE TABLE IF NOT EXISTS dias (
             data TEXT PRIMARY KEY,
-            pessoas INTEGER NOT NULL CHECK (pessoas > 0)
+            pessoas INTEGER CHECK (pessoas IS NULL OR pessoas > 0)
         );
         CREATE TABLE IF NOT EXISTS despesas (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -87,7 +121,7 @@ def inicializar_banco(conexao: sqlite3.Connection) -> None:
 def salvar_dia(
     conexao: sqlite3.Connection,
     data_lancamento: date,
-    pessoas: int,
+    pessoas: int | None,
     despesas: list[tuple[str, Decimal]],
 ) -> None:
     data_iso = data_lancamento.isoformat()
@@ -95,7 +129,10 @@ def salvar_dia(
         conexao.execute(
             """
             INSERT INTO dias (data, pessoas) VALUES (?, ?)
-            ON CONFLICT(data) DO UPDATE SET pessoas = excluded.pessoas
+            ON CONFLICT(data) DO UPDATE SET pessoas = CASE
+                WHEN excluded.pessoas IS NOT NULL THEN excluded.pessoas
+                ELSE dias.pessoas
+            END
             """,
             (data_iso, pessoas),
         )
@@ -113,7 +150,12 @@ def carregar_dados_mes(
     dias = [
         (date.fromisoformat(data_iso), pessoas)
         for data_iso, pessoas in conexao.execute(
-            "SELECT data, pessoas FROM dias WHERE substr(data, 1, 7) = ? ORDER BY data",
+            """
+            SELECT data, pessoas
+            FROM dias
+            WHERE substr(data, 1, 7) = ? AND pessoas IS NOT NULL
+            ORDER BY data
+            """,
             (mes_iso,),
         )
     ]
@@ -130,6 +172,67 @@ def carregar_dados_mes(
         )
     ]
     return dias, despesas
+
+
+def carregar_dados_mes_com_ids(
+    conexao: sqlite3.Connection, mes: str
+) -> tuple[list[tuple[date, int]], list[tuple[int, str, date, Decimal]]]:
+    dias, _ = carregar_dados_mes(conexao, mes)
+    mes_iso = datetime.strptime(mes, "%m-%Y").strftime("%Y-%m")
+    despesas_com_ids = [
+        (
+            identificador,
+            descricao,
+            date.fromisoformat(data_iso),
+            Decimal(valor_centavos) / 100,
+        )
+        for identificador, descricao, data_iso, valor_centavos in conexao.execute(
+            """
+            SELECT id, descricao, data, valor_centavos
+            FROM despesas
+            WHERE substr(data, 1, 7) = ?
+            ORDER BY data, id
+            """,
+            (mes_iso,),
+        )
+    ]
+    return dias, despesas_com_ids
+
+
+def excluir_pessoas_dia(conexao: sqlite3.Connection, data_lancamento: date) -> None:
+    data_iso = data_lancamento.isoformat()
+    with conexao:
+        conexao.execute(
+            "UPDATE dias SET pessoas = NULL WHERE data = ?",
+            (data_iso,),
+        )
+        conexao.execute(
+            """
+            DELETE FROM dias
+            WHERE data = ? AND NOT EXISTS (
+                SELECT 1 FROM despesas WHERE despesas.data = dias.data
+            )
+            """,
+            (data_iso,),
+        )
+
+
+def excluir_despesas(
+    conexao: sqlite3.Connection, identificadores: list[int]
+) -> None:
+    with conexao:
+        conexao.executemany(
+            "DELETE FROM despesas WHERE id = ?",
+            [(identificador,) for identificador in identificadores],
+        )
+        conexao.execute(
+            """
+            DELETE FROM dias
+            WHERE pessoas IS NULL AND NOT EXISTS (
+                SELECT 1 FROM despesas WHERE despesas.data = dias.data
+            )
+            """
+        )
 
 
 # Monta o conteúdo textual com presenças, despesas e totais mensais.

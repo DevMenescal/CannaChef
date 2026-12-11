@@ -1,17 +1,41 @@
-RELATÓRIO DE CUSTOS - 11-2026
+RELATÓRIO DE CUSTOS DA COZINHA ACSF - 11-2026
 ====================================
-Despesas:
-- 03/11/2026 | FORT: R$ 637,48
-- 05/11/2026 | FORT: R$ 314,04
-- 05/11/2026 | BETO GÁS (GÁS DE COZINHA): R$ 140,00
-- 05/11/2026 | DIEGO: R$ 615,00
-- 08/11/2026 | FORT: R$ 229,87
-- 09/11/2026 | DIRETO DO CAMPO: R$ 305,05
-- 10/11/2026 | FORT: R$ 338,60
-- 17/11/2026 | FORT: R$ 495,92
-- 25/11/2026 | FORT: R$ 544,44
-- 27/11/2026 | MARLUCE: R$ 170,85
+Almoços por dia:
+Data        Pessoas
+03/11/2026       10
+04/11/2026        8
+05/11/2026       31
+06/11/2026       13
+09/11/2026       14
+10/11/2026        8
+11/11/2026        9
+12/11/2026        8
+13/11/2026        6
+16/11/2026        7
+17/11/2026        6
+18/11/2026        9
+19/11/2026       12
+23/11/2026        5
+24/11/2026        6
+25/11/2026        8
+26/11/2026        9
+27/11/2026       15
+30/11/2026        8
 
-Total geral: R$ 3.791,25
-Pessoas que almoçaram: 192
-Valor por pessoa: R$ 19,75
+Despesas:
+Data        Descrição                      Valor
+03/11/2026  FORT                       R$ 637,48
+05/11/2026  FORT                       R$ 314,04
+05/11/2026  BETO GÁS (GÁS DE COZINHA)  R$ 140,00
+05/11/2026  DIEGO                      R$ 615,00
+08/11/2026  FORT                       R$ 229,87
+09/11/2026  DIRETO DO CAMPO            R$ 305,05
+10/11/2026  FORT                       R$ 338,60
+17/11/2026  FORT                       R$ 495,92
+25/11/2026  FORT                       R$ 544,44
+27/11/2026  MARLUCE                    R$ 170,85
+
+Total geral:                                R$ 3.791,25
+Dias com almoço registrado:                          19
+Total de almoços (soma diária de pessoas):          192
+Custo por pessoa/almoço:                       R$ 19,75
