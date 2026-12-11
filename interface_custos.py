@@ -101,6 +101,7 @@ class AplicacaoCustos:
         resumo.grid(row=1, column=0, sticky="ew", pady=(0, 8))
         for coluna in range(4):
             resumo.columnconfigure(coluna, weight=1)
+            resumo.columnconfigure(coluna, minsize=150)
         self.total_var = tk.StringVar(value="R$ 0,00")
         self.dias_var = tk.StringVar(value="0")
         self.pessoas_var = tk.StringVar(value="0")
@@ -113,8 +114,16 @@ class AplicacaoCustos:
                 ("Custo por pessoa/almoço", self.media_var),
             ]
         ):
-            ttk.Label(resumo, text=rotulo).grid(row=0, column=coluna, sticky="w", padx=8)
-            ttk.Label(resumo, textvariable=variavel, style="Resumo.TLabel", anchor="e").grid(
+            ttk.Label(resumo, text=rotulo, anchor="center", justify="center").grid(
+                row=0, column=coluna, sticky="ew", padx=8
+            )
+            ttk.Label(
+                resumo,
+                textvariable=variavel,
+                style="Resumo.TLabel",
+                anchor="center",
+                justify="center",
+            ).grid(
                 row=1, column=coluna, sticky="ew", padx=8, pady=(4, 0)
             )
 
